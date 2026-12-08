@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Krishi Bazar</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">Smart Krishi Bazar 🌿</div>
+        <nav>
+            <a href="/signup" class="btn btn-outline">Sign Up</a>
+        </nav>
+    </header>
+
+    <main class="hero-section">
+        <div class="hero-content">
+            <h1>Empowering Farmers, Connecting Buyers.</h1>
+            <p>Join the digital revolution in agriculture. Buy fresh produce directly from farmers at the best prices.</p>
+            
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert error"><%= error %></div>
+            <% } %>
+            <% if (typeof success !== 'undefined' && success) { %>
+                <div class="alert" style="background-color: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9;"><%= success %></div>
+            <% } %>
+
+            <div class="login-card">
+                <h2>Login to Your Account</h2>
+                <form action="/login" method="POST">
+                    <div class="form-group">
+                        <label for="mobile">Mobile No</label>
+                        <input type="tel" id="mobile" name="mobile" value="<%= typeof oldMobile !== 'undefined' && oldMobile ? oldMobile : '' %>" pattern="[0-9]{10}" required placeholder="Enter your 10-digit mobile number">
+                    </div>
+                    <div class="form-group password-group">
+                        <label for="password">Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="password" name="password" required placeholder="Enter your password">
+                            <span class="toggle-password" onclick="togglePassword('password', this)">👁️</span>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Login</button>
+                </form>
+                <p class="signup-link">Don't have an account? <a href="/signup">Sign up here</a></p>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/script.js"></script>
+</body>
+</html>

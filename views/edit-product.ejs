@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Product - Smart Krishi Bazar</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        .edit-container { max-width: 800px; margin: 2rem auto; }
+        .edit-card { padding: 2rem; border-radius: 16px; }
+        .header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+    </style>
+</head>
+<body class="bg-light">
+    <header class="navbar">
+        <div class="logo">Smart Krishi Bazar 🌿</div>
+        <nav class="nav-right">
+            <span class="welcome-text">Welcome, <%= user.name %>!</span>
+            <a href="/farmer" class="btn btn-secondary">Back to Dashboard</a>
+        </nav>
+    </header>
+
+    <main class="edit-container">
+        <div class="glass-card edit-card">
+            <div class="header-actions">
+                <h2>Edit Product Details</h2>
+            </div>
+
+            <form action="/farmer/product/<%= product._id %>?_method=PUT" method="POST" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label>Product Name</label>
+                    <input type="text" name="name" required value="<%= product.name %>">
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label>Available Quantity</label>
+                        <input type="number" name="quantity" required min="0" value="<%= product.quantity %>">
+                    </div>
+                    <div class="form-group half">
+                        <label>Expected Price (₹)</label>
+                        <input type="number" name="price" required min="0" value="<%= product.price %>">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label>Unit</label>
+                        <select name="unit" required>
+                            <option value="kg" <%= product.unit === 'kg' ? 'selected' : '' %>>kg</option>
+                            <option value="dozen" <%= product.unit === 'dozen' ? 'selected' : '' %>>dozen</option>
+                            <option value="litre" <%= product.unit === 'litre' ? 'selected' : '' %>>litre</option>
+                            <option value="piece" <%= product.unit === 'piece' ? 'selected' : '' %>>piece</option>
+                            <option value="quintal" <%= product.unit === 'quintal' ? 'selected' : '' %>>quintal</option>
+                        </select>
+                    </div>
+                    <div class="form-group half">
+                        <label>Category</label>
+                        <select name="category" required>
+                            <option value="Vegetables" <%= product.category === 'Vegetables' ? 'selected' : '' %>>Vegetables</option>
+                            <option value="Fruits" <%= product.category === 'Fruits' ? 'selected' : '' %>>Fruits</option>
+                            <option value="Grains" <%= product.category === 'Grains' ? 'selected' : '' %>>Grains</option>
+                            <option value="Dairy" <%= product.category === 'Dairy' ? 'selected' : '' %>>Dairy</option>
+                            <option value="Other" <%= product.category === 'Other' ? 'selected' : '' %>>Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>State</label>
+                    <select name="state" id="stateSelect" required>
+                        <option value="" disabled>Select a State</option>
+                        <% Object.keys(locationData).forEach(function(s) { %>
+                            <option value="<%= s %>" <%= product.state === s ? 'selected' : '' %>><%= s %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label>District</label>
+                        <select name="district" id="districtSelect" required>
+                            <option value="<%= product.district %>" selected><%= product.district %></option>
+                        </select>
+                    </div>
+                    <div class="form-group half">
+                        <label>Taluka</label>
+                        <select name="taluka" id="talukaSelect" required>
+                            <option value="<%= product.taluka %>" selected><%= product.taluka %></option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Village</label>
+                    <input type="text" name="village" required value="<%= product.village %>">
+                </div>
+
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea name="description" rows="3"><%= product.description %></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Product Photo (Leave empty to keep current photo)</label>
+                    <% if (product.image) { %>
+                        <div style="margin-bottom: 10px;">
+                            <img src="/uploads/<%= product.image %>" alt="Current Photo" style="max-height: 100px; border-radius: 8px;">
+                        </div>
+                    <% } %>
+                    <div class="file-upload-wrapper">
+                        <input type="file" name="image" id="productImage" accept="image/png, image/jpeg, image/webp" class="file-upload-input">
+                        <div class="file-upload-design">
+                            <span class="upload-icon">📸</span>
+                            <p class="upload-text">Drag & Drop or <span class="upload-link">Browse</span> to replace photo</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1.5rem; padding: 1rem;">Save Changes</button>
+            </form>
+        </div>
+    </main>
+
+    <script type="application/json" id="location-data"><%- JSON.stringify(locationData) %></script>
+    <script>
+        // Location dropdown logic pre-populated
+        const locationData = JSON.parse(document.getElementById('location-data').textContent);
+        const stateSelect = document.getElementById('stateSelect');
+        const districtSelect = document.getElementById('districtSelect');
+        const talukaSelect = document.getElementById('talukaSelect');
+        
+        const currentDistrict = "<%= product.district %>";
+        const currentTaluka = "<%= product.taluka %>";
+
+        stateSelect.addEventListener('change', function(e, init = false) {
+            const selectedState = this.value;
+            const districtsObj = locationData[selectedState] || {};
+            const districts = Object.keys(districtsObj);
+            
+            districtSelect.innerHTML = '<option value="" disabled selected>Select a District</option>';
+            talukaSelect.innerHTML = '<option value="" disabled selected>Select a Taluka</option>';
+            
+            districts.forEach(function(district) {
+                const option = document.createElement('option');
+                option.value = district;
+                option.textContent = district;
+                if (init && district === currentDistrict) option.selected = true;
+                districtSelect.appendChild(option);
+            });
+            
+            if (!init) districtSelect.dispatchEvent(new Event('change'));
+        });
+
+        districtSelect.addEventListener('change', function(e, init = false) {
+            const selectedState = stateSelect.value;
+            const selectedDistrict = this.value;
+            const districtsObj = locationData[selectedState] || {};
+            const talukas = districtsObj[selectedDistrict] || [];
+            
+            talukaSelect.innerHTML = '<option value="" disabled selected>Select a Taluka</option>';
+            
+            talukas.forEach(function(taluka) {
+                const option = document.createElement('option');
+                option.value = taluka;
+                option.textContent = taluka;
+                if (init && taluka === currentTaluka) option.selected = true;
+                talukaSelect.appendChild(option);
+            });
+        });
+
+        // Initialize lists on load so the other districts load
+        stateSelect.dispatchEvent(new Event('change', { bubbles: false }));
+        districtSelect.dispatchEvent(new Event('change', { bubbles: false }));
+        // re-select original values
+        districtSelect.value = currentDistrict;
+        districtSelect.dispatchEvent(new Event('change', { bubbles: false }));
+        talukaSelect.value = currentTaluka;
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buyer Dashboard - Smart Krishi Bazar</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <header class="navbar">
+        <div class="logo">Smart Krishi Bazar 🌿</div>
+        <nav class="nav-right">
+            <span class="welcome-text">Welcome, <%= user.name %>!</span>
+            <a href="/logout" class="btn btn-danger">Logout</a>
+        </nav>
+    </header>
+
+    <main class="dashboard-container buyer-dashboard">
+        <div class="filter-bar glass-card">
+            <form action="/buyer" method="GET" class="filter-form">
+                <div class="filter-group">
+                    <label>Search Product Name:</label>
+                    <input type="text" id="productSearchInput" placeholder="Type here to search instantly..." onkeyup="filterProductsBySearch()">
+                </div>
+                <div class="filter-group">
+                    <label>Category:</label>
+                    <select name="category" onchange="this.form.submit()">
+                        <option value="All" <%= selectedCategory === 'All' ? 'selected' : '' %>>All Categories</option>
+                        <option value="Vegetables" <%= selectedCategory === 'Vegetables' ? 'selected' : '' %>>Vegetables</option>
+                        <option value="Fruits" <%= selectedCategory === 'Fruits' ? 'selected' : '' %>>Fruits</option>
+                        <option value="Grains" <%= selectedCategory === 'Grains' ? 'selected' : '' %>>Grains</option>
+                        <option value="Dairy" <%= selectedCategory === 'Dairy' ? 'selected' : '' %>>Dairy</option>
+                        <option value="Other" <%= selectedCategory === 'Other' ? 'selected' : '' %>>Other</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>State:</label>
+                    <select name="state" id="stateSelect" onchange="this.form.submit()">
+                        <option value="">All States</option>
+                        <% Object.keys(locationData).forEach(function(s) { %>
+                            <option value="<%= s %>" <%= selectedState === s ? 'selected' : '' %>><%= s %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>District:</label>
+                    <select name="district" id="districtSelect" onchange="this.form.submit()">
+                        <option value="">All Districts</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Taluka:</label>
+                    <select name="taluka" id="talukaSelect" onchange="this.form.submit()">
+                        <option value="">All Talukas</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Village:</label>
+                    <input type="text" name="village" value="<%= selectedVillage %>" placeholder="Enter Village" onblur="this.form.submit()">
+                </div>
+            </form>
+
+        </div>
+
+        <div class="product-grid">
+            <% if (products.length === 0) { %>
+                <div class="empty-state">
+                    <span class="empty-state-icon">🌾</span>
+                    <h3>No Products Found</h3>
+                    <p>Try adjusting your filters to find what you're looking for.</p>
+                </div>
+            <% } else { %>
+                <% products.forEach(product => { %>
+                    <div class="product-card glass-card" id="product-<%= product._id %>">
+                        <div class="product-header">
+                            <h4><%= product.name %></h4>
+                            <span class="badge <%= product.category.toLowerCase() %>"><%= product.category %></span>
+                        </div>
+                        <div class="product-body">
+                            <% if (product.image) { %>
+                                <div class="product-image-container">
+                                    <img src="/uploads/<%= product.image %>" alt="<%= product.name %>" class="product-image">
+                                </div>
+                            <% } %>
+                            <% if (product.price) { %>
+                                <p class="price" id="price-display-<%= product._id %>" data-unit="<%= product.unit %>">₹<%= product.price %> <span class="unit">/ <%= product.unit %></span></p>
+                            <% } %>
+                            <p class="stock">Available: <%= product.quantity %> <%= product.unit %></p>
+                            <p class="location" style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">📍 <%= product.village %>, <%= product.taluka %>, <%= product.district %>, <%= product.state %></p>
+                            <% if (product.description) { %>
+                                <p class="desc"><%= product.description %></p>
+                            <% } %>
+                            <hr class="divider">
+                            <div class="farmer-info">
+                                <small>👨‍🌾 Farmer: <%= product.farmer ? product.farmer.name : 'Unknown Farmer' %></small><br>
+                                <small>📞 Mobile: <%= product.farmer ? product.farmer.mobile : 'N/A' %></small>
+                            </div>
+                        </div>
+                        <div class="product-footer">
+                            <form action="/buyer/offer/<%= product._id %>" method="POST" class="offer-form">
+                                <div class="offer-field">
+                                    <label for="quantity-<%= product._id %>">Quantity</label>
+                                    <input id="quantity-<%= product._id %>" type="number" name="quantity" placeholder="Enter quantity" required min="1" max="<%= product.quantity %>" class="offer-input offer-input-quantity">
+                                </div>
+                                <div class="offer-field">
+                                    <label for="offeredPrice-<%= product._id %>">Offer Total (₹)</label>
+                                    <input id="offeredPrice-<%= product._id %>" type="number" name="offeredPrice" placeholder="Enter total offer amount" required min="0" class="offer-input">
+                                </div>
+                                <button type="submit" class="btn btn-primary offer-submit">Make Offer</button>
+                            </form>
+                            <% 
+                                const productOffer = myOffers.find(o => o.product && (o.product._id || o.product).toString() === product._id.toString());
+                            %>
+                            <% if (productOffer && productOffer.status === 'rejected') { %>
+                                <div class="offer-status-msg rejected-msg" style="color: var(--danger); font-size: 0.85rem; margin-top: 0.5rem; text-align: center; font-weight: 600;">
+                                    ❌ your offer are reject and send with another offer
+                                </div>
+                            <% } else if (productOffer && productOffer.status === 'pending') { %>
+                                <div class="offer-status-msg pending-msg" style="color: var(--secondary); font-size: 0.85rem; margin-top: 0.5rem; text-align: center; font-weight: 600;">
+                                    ⏳ Offer of ₹<%= productOffer.offeredPrice %> is pending review.
+                                </div>
+                            <% } %>
+                        </div>
+                    </div>
+                <% }) %>
+            <% } %>
+            </div>
+
+        <div class="accepted-offers-section" style="margin-top: 3rem; width: 100%;">
+            <h2 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; color: var(--primary-dark);">🎉 Your Accepted Offers (Direct Discussion)</h2>
+            <div class="accepted-offers-grid product-grid" id="acceptedOffersGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.8rem;">
+                <% if (acceptedOffers.length === 0) { %>
+                    <div class="empty-state" id="acceptedEmptyState" style="grid-column: 1 / -1; padding: 3rem 2rem; background: var(--white); border-radius: 16px; border: 2px dashed #e5e7eb; text-align: center; color: var(--text-muted);">
+                        <span class="empty-state-icon" style="font-size: 3rem; display: block; margin-bottom: 1rem; opacity: 0.5;">🤝</span>
+                        <h3>No Accepted Offers Yet</h3>
+                        <p>When a farmer accepts your offer, the product will appear here so you can discuss delivery.</p>
+                    </div>
+                <% } else { %>
+                    <% acceptedOffers.forEach(offer => { %>
+                        <% if (offer.product) { %>
+                            <div class="product-card glass-card purchased-card" style="border-color: var(--primary); animation: fadeSlideUp 0.6s ease-out forwards; opacity: 1;" id="accepted-<%= offer._id %>">
+                                <div class="product-header">
+                                    <h4><%= offer.product.name %></h4>
+                                    <span class="badge vegetables" style="background-color: #d1fae5; color: #047857;">ACCEPTED</span>
+                                </div>
+                                <div class="product-body">
+                                    <% if (offer.product.image) { %>
+                                        <div class="product-image-container">
+                                            <img src="/uploads/<%= offer.product.image %>" alt="<%= offer.product.name %>" class="product-image">
+                                        </div>
+                                    <% } %>
+                                    <p class="price">₹<%= offer.offeredPrice %> <span class="unit">total accepted offer price</span></p>
+                                    <p class="stock">Accepted Qty: <%= offer.quantity %> <%= offer.product.unit %></p>
+                                    <p class="stock">Remaining Stock: <%= offer.product.quantity %> <%= offer.product.unit %></p>
+                                    <p class="location" style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">📍 <%= offer.product.village %>, <%= offer.product.taluka %>, <%= offer.product.district %>, <%= offer.product.state %></p>
+                                    <% if (offer.product.description) { %>
+                                        <p class="desc"><%= offer.product.description %></p>
+                                    <% } %>
+                                    <hr class="divider">
+                                    <div class="farmer-info" style="background: #f0fdf4; padding: 1rem; border-radius: 10px; border: 1px solid #bcf0da;">
+                                        <strong style="color: #047857; display: block; margin-bottom: 0.5rem;">📞 Discuss with Farmer:</strong>
+                                        <small style="font-size: 0.95rem; font-weight: 600;">👨‍🌾 Name: <%= offer.farmer ? offer.farmer.name : 'Unknown Farmer' %></small><br>
+                                        <small style="font-size: 0.95rem; font-weight: 600;">📞 Mobile: <%= offer.farmer ? offer.farmer.mobile : 'N/A' %></small>
+                                    </div>
+                                    <form action="/offer/<%= offer._id %>?_method=DELETE" method="POST" style="margin-top: 1rem;" onsubmit="return confirm('Remove this accepted offer record?');">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" style="width: 100%; border: 1px solid #f87171; color: #ef4444; background: transparent; padding: 0.5rem; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; font-family: 'Inter', sans-serif;">Remove Record</button>
+                                    </form>
+                                </div>
+                            </div>
+                        <% } %>
+                    <% }) %>
+                <% } %>
+            </div>
+        </div>
+    </main>
+    <div class="toast-container" id="toastContainer"></div>
+    <script type="application/json" id="location-data"><%- JSON.stringify(locationData) %></script>
+    <script>
+        const locationData = JSON.parse(document.getElementById('location-data').textContent);
+        const stateSelect = document.getElementById('stateSelect');
+        const districtSelect = document.getElementById('districtSelect');
+        const talukaSelect = document.getElementById('talukaSelect');
+        const selectedState = "<%= selectedState %>";
+        const selectedDistrict = "<%= selectedDistrict %>";
+        const selectedTaluka = "<%= selectedTaluka %>";
+
+        function populateDistricts(state, selectedDist) {
+            const districtsObj = locationData[state] || {};
+            const districts = Object.keys(districtsObj);
+            districtSelect.innerHTML = '<option value="">All Districts</option>';
+            districts.forEach(function(district) {
+                const option = document.createElement('option');
+                option.value = district;
+                option.textContent = district;
+                if (district === selectedDist) {
+                    option.selected = true;
+                }
+                districtSelect.appendChild(option);
+            });
+        }
+
+        function populateTalukas(state, district, selectedTal) {
+            const districtsObj = locationData[state] || {};
+            const talukas = districtsObj[district] || [];
+            talukaSelect.innerHTML = '<option value="">All Talukas</option>';
+            talukas.forEach(function(taluka) {
+                const option = document.createElement('option');
+                option.value = taluka;
+                option.textContent = taluka;
+                if (taluka === selectedTal) {
+                    option.selected = true;
+                }
+                talukaSelect.appendChild(option);
+            });
+        }
+
+        // Initialize districts and talukas on load if selected
+        if (selectedState) {
+            populateDistricts(selectedState, selectedDistrict);
+            if (selectedDistrict) {
+                populateTalukas(selectedState, selectedDistrict, selectedTaluka);
+            }
+        }
+        // Real-time search filter for Product Name
+        function filterProductsBySearch() {
+            const input = document.getElementById('productSearchInput').value.toLowerCase();
+            const productCards = document.querySelectorAll('.product-grid:not(#acceptedOffersGrid) .product-card');
+            
+            productCards.forEach(card => {
+                const productName = card.querySelector('.product-header h4').textContent.toLowerCase();
+                if (productName.includes(input)) {
+                    card.style.display = ''; // Show product
+                } else {
+                    card.style.display = 'none'; // Remove/Hide another product
+                }
+            });
+        }
+    </script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const currentUserId = "<%= user.id %>";
+
+        function showToast(title, message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            const icon = type === 'success' ? '🎉' : '❌';
+            
+            toast.innerHTML = `
+                <span class="toast-icon">${icon}</span>
+                <div class="toast-content">
+                    <div class="toast-title">${title}</div>
+                    <div class="toast-message">${message}</div>
+                </div>
+                <button class="toast-close" onclick="this.parentElement.remove()">&times;</button>
+            `;
+
+            container.appendChild(toast);
+
+            // Auto-remove toast after 6 seconds
+            setTimeout(() => {
+                toast.classList.add('toast-fade-out');
+                toast.addEventListener('animationend', () => {
+                    toast.remove();
+                });
+            }, 6000);
+        }
+
+        socket.on('productAdded', function(product) {
+            const grid = document.querySelector('.product-grid:not(#acceptedOffersGrid)');
+            if (!grid) return;
+            
+            const emptyState = grid.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const card = document.createElement('div');
+            card.className = 'product-card glass-card';
+            card.id = 'product-' + product._id;
+            
+            let imageHtml = '';
+            if (product.image) {
+                imageHtml = `
+                    <div class="product-image-container">
+                        <img src="/uploads/${product.image}" alt="${product.name}" class="product-image">
+                    </div>
+                `;
+            }
+
+            let priceHtml = '';
+            if (product.price) {
+                priceHtml = `<p class="price" id="price-display-${product._id}" data-unit="${product.unit}">₹${product.price} <span class="unit">/ ${product.unit}</span></p>`;
+            }
+
+            let descHtml = '';
+            if (product.description) {
+                descHtml = `<p class="desc">${product.description}</p>`;
+            }
+
+            card.innerHTML = `
+                <div class="product-header">
+                    <h4>${product.name}</h4>
+                    <span class="badge ${product.category.toLowerCase()}">${product.category}</span>
+                </div>
+                <div class="product-body">
+                    ${imageHtml}
+                    ${priceHtml}
+                    <p class="stock">Available: ${product.quantity} ${product.unit}</p>
+                    <p class="location" style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">📍 ${product.village}, ${product.taluka}, ${product.district}, ${product.state}</p>
+                    ${descHtml}
+                    <hr class="divider">
+                    <div class="farmer-info">
+                        <small>👨‍🌾 Farmer: ${product.farmer ? product.farmer.name : 'Unknown Farmer'}</small><br>
+                        <small>📞 Mobile: ${product.farmer ? product.farmer.mobile : 'N/A'}</small>
+                    </div>
+                </div>
+                <div class="product-footer">
+                    <form action="/buyer/offer/${product._id}" method="POST" style="display: flex; gap: 0.5rem; align-items: center;">
+                        <input type="number" name="offeredPrice" placeholder="Offer Price (₹)" required min="0" style="flex: 1; padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc;">
+                        <button type="submit" class="btn btn-primary" style="flex: 1;">Make Offer</button>
+                    </form>
+                </div>
+            `;
+            
+            const searchInput = document.getElementById('productSearchInput');
+            if (searchInput && searchInput.value) {
+                if (!product.name.toLowerCase().includes(searchInput.value.toLowerCase())) {
+                    card.style.display = 'none';
+                }
+            }
+
+            grid.prepend(card);
+        });
+
+        socket.on('productDeleted', function(productId) {
+            const card = document.getElementById('product-' + productId);
+            if (card) {
+                card.remove();
+                
+                const grid = document.querySelector('.product-grid:not(#acceptedOffersGrid)');
+                if (grid && grid.children.length === 0) {
+                    grid.innerHTML = `
+                        <div class="empty-state">
+                            <span class="empty-state-icon">🌾</span>
+                            <h3>No Products Found</h3>
+                            <p>Try adjusting your filters to find what you're looking for.</p>
+                        </div>
+                    `;
+                }
+            }
+        });
+
+        socket.on('productUpdated', function(product) {
+            const card = document.getElementById('product-' + product._id);
+            if (card) {
+                const nameEl = card.querySelector('.product-header h4');
+                if (nameEl) nameEl.textContent = product.name;
+                
+                const catEl = card.querySelector('.product-header .badge');
+                if (catEl) {
+                    catEl.textContent = product.category;
+                    catEl.className = 'badge ' + product.category.toLowerCase();
+                }
+
+                const priceDisplay = document.getElementById('price-display-' + product._id);
+                if (priceDisplay) {
+                    priceDisplay.setAttribute('data-unit', product.unit);
+                    priceDisplay.innerHTML = `₹${product.price} <span class="unit">/ ${product.unit}</span>`;
+                }
+
+                const stockEl = card.querySelector('.stock');
+                if (stockEl) stockEl.textContent = `Stock: ${product.quantity} ${product.unit}`;
+
+                const locEl = card.querySelector('.location');
+                if (locEl) locEl.innerHTML = `📍 ${product.village}, ${product.taluka}, ${product.district}, ${product.state}`;
+                
+                const descEl = card.querySelector('.desc');
+                if (descEl) descEl.textContent = product.description;
+
+                const imgEl = card.querySelector('.product-image');
+                if (imgEl && product.image) {
+                    imgEl.src = '/uploads/' + product.image;
+                }
+            }
+        });
+
+        socket.on('offerAccepted', function(data) {
+            if (data.buyerId === currentUserId) {
+                showToast('Offer Accepted! 🎉', `The farmer has accepted your offer for "${data.product.name}". Contact details added to "Your Accepted Offers"!`, 'success');
+                
+                const emptyState = document.getElementById('acceptedEmptyState');
+                if (emptyState) {
+                    emptyState.remove();
+                }
+
+                const grid = document.getElementById('acceptedOffersGrid');
+                if (grid) {
+                    const card = document.createElement('div');
+                    card.className = 'product-card glass-card purchased-card';
+                    card.id = 'accepted-' + data._id;
+                    card.style.borderColor = 'var(--primary)';
+                    card.style.animation = 'fadeSlideUp 0.6s ease-out forwards';
+                    card.style.opacity = '1';
+
+                    let imageHtml = '';
+                    if (data.product.image) {
+                        imageHtml = `
+                            <div class="product-image-container">
+                                <img src="/uploads/${data.product.image}" alt="${data.product.name}" class="product-image">
+                            </div>
+                        `;
+                    }
+
+                    let descHtml = '';
+                    if (data.product.description) {
+                        descHtml = `<p class="desc">${data.product.description}</p>`;
+                    }
+
+                    card.innerHTML = `
+                        <div class="product-header">
+                            <h4>${data.product.name}</h4>
+                            <span class="badge vegetables" style="background-color: #d1fae5; color: #047857;">ACCEPTED</span>
+                        </div>
+                        <div class="product-body">
+                            ${imageHtml}
+                             <p class="price">₹${data.offeredPrice} <span class="unit">total accepted offer price</span></p>
+                            <p class="stock">Accepted Qty: ${data.quantity} ${data.product.unit}</p>
+                            <p class="stock">Remaining Stock: ${data.product.quantity} ${data.product.unit}</p>
+                            <p class="location" style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">📍 ${data.product.village}, ${data.product.taluka}, ${data.product.district}, ${data.product.state}</p>
+                            ${descHtml}
+                            <hr class="divider">
+                            <div class="farmer-info" style="background: #f0fdf4; padding: 1rem; border-radius: 10px; border: 1px solid #bcf0da;">
+                                <strong style="color: #047857; display: block; margin-bottom: 0.5rem;">📞 Discuss with Farmer:</strong>
+                                <small style="font-size: 0.95rem; font-weight: 600;">👨‍🌾 Name: ${data.farmer.name}</small><br>
+                                <small style="font-size: 0.95rem; font-weight: 600;">📞 Mobile: ${data.farmer.mobile}</small>
+                            </div>
+                        </div>
+                    `;
+                    grid.prepend(card);
+                }
+                
+                const activeCard = document.getElementById('product-' + data.product._id);
+                if (activeCard) {
+                    if (data.product.status === 'sold') {
+                        activeCard.remove();
+                        const activeGrid = document.querySelector('.product-grid:not(#acceptedOffersGrid)');
+                        if (activeGrid && activeGrid.children.length === 0) {
+                            activeGrid.innerHTML = `
+                                <div class="empty-state">
+                                    <span class="empty-state-icon">🌾</span>
+                                    <h3>No Products Found</h3>
+                                    <p>Try adjusting your filters to find what you're looking for.</p>
+                                </div>
+                            `;
+                        }
+                    } else {
+                        const stockEl = activeCard.querySelector('.stock');
+                        if (stockEl) {
+                            stockEl.textContent = `Available: ${data.product.quantity} ${data.product.unit}`;
+                        }
+                    }
+                }
+            }
+        });
+
+        socket.on('offerRejected', function(data) {
+            if (data.buyerId === currentUserId) {
+                showToast('Offer Rejected ❌', 'your offer are reject', 'error');
+                
+                const activeCard = document.getElementById('product-' + data.productId);
+                if (activeCard) {
+                    const footer = activeCard.querySelector('.product-footer');
+                    if (footer) {
+                        // Remove any existing status messages
+                        const existingMsgs = footer.querySelectorAll('.offer-status-msg');
+                        existingMsgs.forEach(msg => msg.remove());
+                        
+                        // Append the new rejected status message
+                        const statusMsg = document.createElement('div');
+                        statusMsg.className = 'offer-status-msg rejected-msg';
+                        statusMsg.style.color = 'var(--danger)';
+                        statusMsg.style.fontSize = '0.85rem';
+                        statusMsg.style.marginTop = '0.5rem';
+                        statusMsg.style.textAlign = 'center';
+                        statusMsg.style.fontWeight = '600';
+                        statusMsg.innerHTML = '❌ your offer are reject and send with another offer';
+                        footer.appendChild(statusMsg);
+                    }
+                }
+            }
+        });
+    </script>
+    <script src="/js/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Dashboard - Smart Krishi Bazar</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<% 
+    if (typeof offers === 'undefined') { offers = []; }
+    if (typeof acceptedOffers === 'undefined') { acceptedOffers = []; }
+    if (typeof products === 'undefined') { products = []; }
+%>
+<body class="bg-light">
+    <header class="navbar">
+        <div class="logo">Smart Krishi Bazar 🌿</div>
+        <nav class="nav-right">
+            <span class="welcome-text">Welcome, <%= user.name %>!</span>
+            <a href="/logout" class="btn btn-danger">Logout</a>
+        </nav>
+    </header>
+
+    <main class="dashboard-container">
+        <div class="sidebar glass-card">
+            <h3>Add New Product</h3>
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert error"><%= error %></div>
+            <% } %>
+            <form action="/farmer/product" method="POST" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label>Product Name</label>
+                    <input type="text" name="name" required placeholder="e.g. Organic Tomatoes">
+                </div>
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label>Available Quantity</label>
+                        <input type="number" name="quantity" required min="0">
+                    </div>
+                    <div class="form-group half">
+                        <label>Expected Price (₹)</label>
+                        <input type="number" name="price" required min="0" placeholder="e.g. 50">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Unit</label>
+                    <select name="unit" required>
+                        <option value="kg">kg</option>
+                        <option value="dozen">dozen</option>
+                        <option value="litre">litre</option>
+                        <option value="piece">piece</option>
+                        <option value="quintal">quintal</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select name="category" required>
+                        <option value="Vegetables">Vegetables</option>
+                        <option value="Fruits">Fruits</option>
+                        <option value="Grains">Grains</option>
+                        <option value="Dairy">Dairy</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>State</label>
+                    <select name="state" id="stateSelect" required>
+                        <option value="" disabled selected>Select a State</option>
+                        <% Object.keys(locationData).forEach(function(s) { %>
+                            <option value="<%= s %>"><%= s %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label>District</label>
+                        <select name="district" id="districtSelect" required>
+                            <option value="" disabled selected>Select a District</option>
+                        </select>
+                    </div>
+                    <div class="form-group half">
+                        <label>Taluka</label>
+                        <select name="taluka" id="talukaSelect" required>
+                            <option value="" disabled selected>Select a Taluka</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Village</label>
+                    <input type="text" name="village" required placeholder="Enter Village Name">
+                </div>
+
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea name="description" rows="3" placeholder="Describe your product..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Product Photo (Optional)</label>
+                    <div class="file-upload-wrapper">
+                        <input type="file" name="image" id="productImage" accept="image/png, image/jpeg, image/webp" class="file-upload-input">
+                        <div class="file-upload-design">
+                            <span class="upload-icon">📸</span>
+                            <p class="upload-text">Drag & Drop or <span class="upload-link">Browse</span></p>
+                            <p class="upload-hint">Supports: JPG, PNG, WEBP (Max 5MB)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Add Product</button>
+            </form>
+        </div>
+
+        <div class="main-content">
+            <h2>Your Listed Products</h2>
+            <div class="product-grid">
+                <% if (products.length === 0) { %>
+                    <div class="empty-state">
+                        <span class="empty-state-icon">📝</span>
+                        <h3>No Products Listed</h3>
+                        <p>You haven't listed any products yet. Start adding from the left panel!</p>
+                    </div>
+                <% } else { %>
+                    <% products.forEach(product => { %>
+                        <%
+                            const now = new Date();
+                            const createdAt = new Date(product.createdAt);
+                            const expiresAt = new Date(createdAt.getTime() + 6 * 24 * 60 * 60 * 1000);
+                            const msLeft = expiresAt - now;
+                            const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+                            const hoursLeft = Math.ceil(msLeft / (1000 * 60 * 60));
+                            let expiryLabel = msLeft <= 0 ? 'Expired' : daysLeft > 1 ? `Expires in ${daysLeft} days` : daysLeft === 1 ? `Expires tomorrow` : hoursLeft > 0 ? `Expires in ${hoursLeft}h` : 'Expiring soon';
+                            let expiryClass = msLeft <= 0 ? 'expiry-badge expired' : daysLeft <= 1 ? 'expiry-badge urgent' : daysLeft <= 2 ? 'expiry-badge warning' : 'expiry-badge safe';
+                        %>
+                        <div class="product-card glass-card" id="product-<%= product._id %>">
+                            <div class="product-header">
+                                <h4><%= product.name %></h4>
+                                <span class="badge <%= product.category.toLowerCase() %>"><%= product.category %></span>
+                            </div>
+                            <div class="product-body">
+                                <% if (product.image) { %>
+                                    <div class="product-image-container">
+                                        <img src="/uploads/<%= product.image %>" alt="<%= product.name %>" class="product-image">
+                                    </div>
+                                <% } %>
+                                <% if (product.price) { %>
+                                    <p class="price" id="price-display-<%= product._id %>" data-unit="<%= product.unit %>">₹<%= product.price %> <span class="unit">/ <%= product.unit %></span></p>
+                                <% } %>
+                                <p class="stock">Stock: <%= product.quantity %> <%= product.unit %></p>
+                                <p class="location" style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">📍 <%= product.village %>, <%= product.taluka %>, <%= product.district %>, <%= product.state %></p>
+                                <% if (product.description) { %>
+                                    <p class="desc"><%= product.description %></p>
+                                <% } %>
+                                <span class="<%= expiryClass %>">⏳ <%= expiryLabel %></span>
+                            </div>
+                            <div class="product-footer" style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                                <a href="/farmer/product/<%= product._id %>/edit" class="btn btn-secondary btn-sm">Edit Details</a>
+                                <form action="/farmer/product/<%= product._id %>?_method=DELETE" method="POST" onsubmit="return confirm('Delete this product?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                </form>
+                            </div>
+                            <div class="offers-section" style="padding: 1rem; border-top: 1px solid #eee; background: #fdfdfd;">
+                                <h5>Pending Offers</h5>
+                                <div id="offers-list-<%= product._id %>">
+                                    <% 
+                                        const productOffers = offers.filter(o => o.product._id.toString() === product._id.toString());
+                                        if (productOffers.length === 0) { 
+                                    %>
+                                        <p style="font-size: 0.85rem; color: #777; margin: 0;">No offers yet.</p>
+                                    <% } else { %>
+                                        <% productOffers.forEach(offer => { %>
+                                            <div class="offer-item" id="offer-<%= offer._id %>" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 0.5rem; background: #fff;">
+                                                <div>
+                                                    <strong style="font-size: 0.9rem;"><%= offer.buyer.name %></strong>
+                                                    <br><small style="color: #666;">📱 <%= offer.buyer.mobile %></small>
+                                                    <br><small style="color: #666;">Qty: <%= offer.quantity %> <%= offer.product.unit %></small>
+                                                    <br><small style="color: #666;">₹<%= offer.offeredPrice %> total</small>
+                                                </div>
+                                                <div style="display: flex; gap: 0.25rem;">
+                                                    <form action="/farmer/offer/<%= offer._id %>/accept?_method=PUT" method="POST">
+                                                        <button type="submit" class="btn btn-primary btn-sm" style="padding: 0.2rem 0.5rem;">Yes</button>
+                                                    </form>
+                                                    <form action="/farmer/offer/<%= offer._id %>/reject?_method=PUT" method="POST">
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm" style="padding: 0.2rem 0.5rem;">No</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        <% }) %>
+                                    <% } %>
+                                </div>
+                            </div>
+                        </div>
+                    <% }) %>
+                <% } %>
+            </div>
+
+            <div class="accepted-offers-section" style="margin-top: 3rem; width: 100%;">
+                <h2 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; color: var(--primary-dark);">🎉 Sold Products (Direct Discussion)</h2>
+                <div class="accepted-offers-grid product-grid" id="acceptedOffersGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.8rem;">
+                    <% if (acceptedOffers.length === 0) { %>
+                        <div class="empty-state" id="acceptedEmptyState" style="grid-column: 1 / -1; padding: 3rem 2rem; background: var(--white); border-radius: 16px; border: 2px dashed #e5e7eb; text-align: center; color: var(--text-muted);">
+                            <span class="empty-state-icon" style="font-size: 3rem; display: block; margin-bottom: 1rem; opacity: 0.5;">🤝</span>
+                            <h3>No Sold Products Yet</h3>
+                            <p>When you accept a buyer's offer, the product and buyer contact details will appear here.</p>
+                        </div>
+                    <% } else { %>
+                        <% acceptedOffers.forEach(offer => { %>
+                            <% if (offer.product) { %>
+                                <div class="product-card glass-card" style="border-color: var(--primary); animation: fadeSlideUp 0.6s ease-out forwards; opacity: 1;" id="accepted-<%= offer._id %>">
+                                    <div class="product-header">
+                                        <h4><%= offer.product.name %></h4>
+                                        <span class="badge vegetables" style="background-color: #d1fae5; color: #047857;"><%= offer.product.status === 'sold' ? 'SOLD' : 'ACCEPTED' %></span>
+                                    </div>
+                                    <div class="product-body">
+                                        <% if (offer.product.image) { %>
+                                            <div class="product-image-container">
+                                                <img src="/uploads/<%= offer.product.image %>" alt="<%= offer.product.name %>" class="product-image">
+                                            </div>
+                                        <% } %>
+                                        <p class="price">₹<%= offer.offeredPrice %> <span class="unit">agreed price</span></p>
+                                        <p class="stock">Accepted Qty: <%= offer.quantity %> <%= offer.product.unit %></p>
+                                        <p class="stock">Remaining Stock: <%= offer.product.quantity %> <%= offer.product.unit %></p>
+                                        <p class="location" style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">📍 <%= offer.product.village %>, <%= offer.product.taluka %>, <%= offer.product.district %>, <%= offer.product.state %></p>
+                                        <% if (offer.product.description) { %>
+                                            <p class="desc"><%= offer.product.description %></p>
+                                        <% } %>
+                                        <hr class="divider">
+                                        <div class="buyer-info" style="background: #f0fdf4; padding: 1rem; border-radius: 10px; border: 1px solid #bcf0da;">
+                                            <strong style="color: #047857; display: block; margin-bottom: 0.5rem;">📞 Discuss with Buyer:</strong>
+                                            <small style="font-size: 0.95rem; font-weight: 600;">👤 Buyer: <%= offer.buyer ? offer.buyer.name : 'Unknown Buyer' %></small><br>
+                                            <small style="font-size: 0.95rem; font-weight: 600;">📞 Mobile: <%= offer.buyer ? offer.buyer.mobile : 'N/A' %></small>
+                                        </div>
+                                        <form action="/offer/<%= offer._id %>?_method=DELETE" method="POST" style="margin-top: 1rem;" onsubmit="return confirm('Remove this sold product record?');">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" style="width: 100%; border: 1px solid #f87171; color: #ef4444; background: transparent; padding: 0.5rem; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; font-family: 'Inter', sans-serif;">Remove Record</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            <% } %>
+                        <% }) %>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="application/json" id="location-data"><%- JSON.stringify(locationData) %></script>
+    <script>
+        const locationData = JSON.parse(document.getElementById('location-data').textContent);
+        const stateSelect = document.getElementById('stateSelect');
+        const districtSelect = document.getElementById('districtSelect');
+        const talukaSelect = document.getElementById('talukaSelect');
+
+        stateSelect.addEventListener('change', function() {
+            const selectedState = this.value;
+            const districtsObj = locationData[selectedState] || {};
+            const districts = Object.keys(districtsObj);
+            
+            districtSelect.innerHTML = '<option value="" disabled selected>Select a District</option>';
+            talukaSelect.innerHTML = '<option value="" disabled selected>Select a Taluka</option>';
+            
+            districts.forEach(function(district) {
+                const option = document.createElement('option');
+                option.value = district;
+                option.textContent = district;
+                districtSelect.appendChild(option);
+            });
+            
+            // Trigger change to update talukas
+            districtSelect.dispatchEvent(new Event('change'));
+        });
+
+        districtSelect.addEventListener('change', function() {
+            const selectedState = stateSelect.value;
+            const selectedDistrict = this.value;
+            const districtsObj = locationData[selectedState] || {};
+            const talukas = districtsObj[selectedDistrict] || [];
+            
+            talukaSelect.innerHTML = '<option value="" disabled selected>Select a Taluka</option>';
+            
+            talukas.forEach(function(taluka) {
+                const option = document.createElement('option');
+                option.value = taluka;
+                option.textContent = taluka;
+                talukaSelect.appendChild(option);
+            });
+            
+            talukaSelect.dispatchEvent(new Event('change'));
+        });
+    </script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+
+        socket.on('productDeleted', function(productId) {
+            const card = document.getElementById('product-' + productId);
+            if (card) {
+                card.remove();
+                
+                const grid = document.querySelector('.product-grid');
+                if (grid && grid.children.length === 0) {
+                    grid.innerHTML = `
+                        <div class="empty-state">
+                            <span class="empty-state-icon">📝</span>
+                            <h3>No Products Listed</h3>
+                            <p>You haven't listed any products yet. Start adding from the left panel!</p>
+                        </div>
+                    `;
+                }
+            }
+        });
+
+        socket.on('productUpdated', function(product) {
+            const priceDisplay = document.getElementById('price-display-' + product._id);
+            if (priceDisplay) {
+                const unit = product.unit;
+                priceDisplay.innerHTML = `₹${product.price} <span class="unit">/ ${unit}</span>`;
+            }
+        });
+
+        socket.on('newOffer', function(offer) {
+            const offersList = document.getElementById('offers-list-' + offer.product._id);
+            if (offersList) {
+                if (offersList.innerHTML.includes('No offers yet.')) {
+                    offersList.innerHTML = '';
+                }
+                
+                const offerHtml = `
+                    <div class="offer-item" id="offer-${offer._id}" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 0.5rem; background: #fff;">
+                        <div>
+                            <strong style="font-size: 0.9rem;">${offer.buyer.name}</strong>
+                            <br><small style="color: #666;">📱 ${offer.buyer.mobile}</small>
+                            <br><small style="color: #666;">Qty: ${offer.quantity} ${offer.product.unit}</small>
+                            <br><small style="color: #666;">₹${offer.offeredPrice} total</small>
+                        </div>
+                        <div style="display: flex; gap: 0.25rem;">
+                            <form action="/farmer/offer/${offer._id}/accept?_method=PUT" method="POST">
+                                <button type="submit" class="btn btn-primary btn-sm" style="padding: 0.2rem 0.5rem;">Yes</button>
+                            </form>
+                            <form action="/farmer/offer/${offer._id}/reject?_method=PUT" method="POST">
+                                <button type="submit" class="btn btn-outline-danger btn-sm" style="padding: 0.2rem 0.5rem;">No</button>
+                            </form>
+                        </div>
+                    </div>
+                `;
+                offersList.innerHTML += offerHtml;
+            }
+        });
+    </script>
+    <script src="/js/script.js"></script>
+</body>
+</html>
